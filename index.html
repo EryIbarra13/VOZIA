@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Johnny TTS</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --card:#f3f3f5; --acc:#e11d48; --bd:#d4d4d8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121214; --fg:#f4f4f5; --card:#1e1e22; --bd:#3f3f46; } }
+  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); max-width:640px; margin:2rem auto; padding:0 1rem; }
+  label { display:block; margin:1rem 0 .3rem; font-size:.9rem; }
+  textarea, select, input[type=range] { width:100%; box-sizing:border-box; }
+  textarea, select { padding:.6rem; background:var(--card); color:var(--fg); border:1px solid var(--bd); border-radius:8px; font:inherit; }
+  button { margin-top:1.2rem; padding:.7rem 1.4rem; background:var(--acc); color:#fff; border:0; border-radius:8px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  #status { margin-top:1rem; font-size:.9rem; }
+  audio { width:100%; margin-top:1rem; }
+  small { opacity:.7; }
+</style>
+</head>
+<body>
+<h1>Texto → voz de Johnny</h1>
+<small>Solo para proyectos personales/fan. No suplantes a nadie.</small>
+
+<label for="texto">Texto</label>
+<textarea id="texto" rows="4"></textarea>
+
+<label for="voz">Voz base (TTS)</label>
+<select id="voz">
+  <option>Polaco - hombre (Marek)</option>
+  <option>Español MX - hombre (Jorge)</option>
+  <option>Español ES - hombre (Alvaro)</option>
+  <option>Inglés US - hombre (Guy)</option>
+</select>
+
+<label>Tono: <span id="tonoV">0</span></label>
+<input type="range" id="tono" min="-12" max="12" step="1" value="0">
+
+<label>Index rate: <span id="idxV">0.75</span></label>
+<input type="range" id="idx" min="0" max="1" step="0.05" value="0.75">
+
+<label for="metodo">Método F0</label>
+<select id="metodo"><option>rmvpe</option><option>harvest</option><option>crepe</option><option>pm</option></select>
+
+<button id="go">Generar</button>
+<div id="status"></div>
+<audio id="out" controls hidden></audio>
+
+<script type="module">
+  // CAMBIA ESTO por tu Space: "usuario/nombre-del-space"
+  const SPACE = "TU_USUARIO/johnny-tts";
+
+  import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+  const $ = id => document.getElementById(id);
+  $("tono").oninput = e => $("tonoV").textContent = e.target.value;
+  $("idx").oninput = e => $("idxV").textContent = e.target.value;
+
+  $("go").onclick = async () => {
+    const texto = $("texto").value.trim();
+    if (!texto) { $("status").textContent = "Escribe un texto."; return; }
+    $("go").disabled = true;
+    $("out").hidden = true;
+    $("status").textContent = "Conectando con el Space (si estaba dormido, puede tardar un minuto)…";
+    try {
+      const client = await Client.connect(SPACE);
+      $("status").textContent = "Generando…";
+      const res = await client.predict("/generar", {
+        texto,
+        voz_base: $("voz").value,
+        tono: Number($("tono").value),
+        index_rate: Number($("idx").value),
+        metodo: $("metodo").value,
+      });
+      $("out").src = res.data[0].url;
+      $("out").hidden = false;
+      $("out").play().catch(() => {});
+      $("status").textContent = "Listo.";
+    } catch (err) {
+      $("status").textContent = "Error: " + (err.message || err);
+    } finally {
+      $("go").disabled = false;
+    }
+  };
+</script>
+</body>
+</html>
